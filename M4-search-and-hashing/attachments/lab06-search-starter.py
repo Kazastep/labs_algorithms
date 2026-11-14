@@ -18,6 +18,7 @@ import bisect
 import random
 import statistics
 import time
+import matplotlib.pyplot as plt
 
 # ---------------------------------------------------------------------------
 # 1. Алгоритмы поиска (реализуются вручную, без in/index/bisect в основной части)
@@ -222,23 +223,83 @@ def mean_comparisons(fn, a: list[int], keys: list[int]) -> float:
 
 def run_benchmarks(seed: int) -> None:
     rng = random.Random(seed)
+
     for distribution in ("uniform", "exponential"):
         print(f"\nРаспределение: {distribution}")
+
+        # Результаты для построения графиков
+        results = {
+            present: {
+                name: {"n": [], "comparisons": [], "time": []}
+                for name, _ in ALGORITHMS
+            }
+            for present in (True, False)
+        }
+
         for n in SIZES:
             a = make_dataset(n, distribution, rng)
+
             for present in (True, False):
                 keys = pick_keys(a, rng, N_KEYS, present)
                 label = "есть" if present else "нет"
+
                 for name, fn in ALGORITHMS:
                     if name == "linear" and n > 30_000:
-                        continue  # линейный поиск: большие n занимают минуты
-                    print(f"  n={n:>7}  ключ {label:<4}  {name:<13}"
-                          f"  сравнений={mean_comparisons(fn, a, keys):>10.1f}"
-                          f"  t={bench(fn, a, keys):.6f} c")
-    # TODO: построить графики «среднее число сравнений от n» и «время от n»
-    # TODO: (matplotlib, отдельно для каждого распределения) и включить в отчёт;
-    # TODO: объяснить, когда интерполяционный поиск превосходит бинарный
-    # TODO: и на каких данных он деградирует к O(n).
+                        continue
+
+                    comparisons = mean_comparisons(fn, a, keys)
+                    elapsed = bench(fn, a, keys)
+
+                    print(
+                        f"  n={n:>7}  ключ {label:<4}  {name:<13}"
+                        f"  сравнений={comparisons:>10.1f}"
+                        f"  t={elapsed:.6f} c"
+                    )
+
+                    # Сохраняем результаты
+                    data = results[present][name]
+                    data["n"].append(n)
+                    data["comparisons"].append(comparisons)
+                    data["time"].append(elapsed)
+
+        for present in (True, False):
+            label = "есть" if present else "нет"
+
+            for metric, ylabel in (
+                ("comparisons", "Среднее число сравнений"),
+                ("time", "Время выполнения (с)")
+            ):
+                plt.figure(figsize=(10, 6))
+
+                for name, _ in ALGORITHMS:
+                    data = results[present][name]
+
+                    plt.plot(
+                        data["n"],
+                        data[metric],
+                        marker="o",
+                        label=name
+                    )
+
+                plt.title(
+                    f"Распределение: {distribution}, ключ {label}"
+                )
+                plt.xlabel("Размер массива n")
+                plt.ylabel(ylabel)
+                plt.xscale("log")
+                plt.grid(True)
+                plt.legend()
+                plt.tight_layout()
+
+                # Сохраняем график для отчёта
+                filename = (
+                    f"{distribution}_"
+                    f"{'present' if present else 'absent'}_"
+                    f"{metric}.png"
+                )
+
+                plt.savefig(filename, dpi=150)
+                plt.close()
 
 
 def main() -> None:
