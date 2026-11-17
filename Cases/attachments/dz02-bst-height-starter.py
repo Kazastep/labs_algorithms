@@ -15,6 +15,8 @@ import argparse
 import random
 import statistics
 import time
+import math
+import matplotlib.pyplot as plt
 
 # ---------------------------------------------------------------------------
 # 1. Узел и итеративная вставка
@@ -240,26 +242,102 @@ def bench_search(root: Node | None, queries: list[int]) -> float:
     return statistics.median(times)
 
 
+
 def run_experiment(seed: int) -> None:
-    """Таблица: n, высота и средняя глубина для двух потоков, опорные величины."""
+    """Сравнение высоты, средней глубины и времени поиска в BST."""
     rng = random.Random(seed)
-    header = (f"{'n':>7} {'h_случ':>8} {'d_случ':>8} "
-              f"{'h_упор':>8} {'d_упор':>8} {'log2(n)':>8}")
-    print(header)
-    import math
+
+    heights_rand = []
+    heights_ord = []
+    depths_rand = []
+    depths_ord = []
+    search_rand = []
+    search_ord = []
+
+    print(
+        f"{'n':>7} {'h_случ':>8} {'d_случ':>8} "
+        f"{'h_упор':>8} {'d_упор':>8} {'log2(n)':>8} "
+        f"{'t_случ,с':>12} {'t_упор,с':>12}"
+    )
+
     for n in SIZES:
-        root_rand = build_bst(random_keys(n, rng))
-        root_ord = build_bst(ordered_keys(n))
-        print(f"{n:>7} {tree_height(root_rand):>8} "
-              f"{avg_depth(root_rand):>8.1f} {tree_height(root_ord):>8} "
-              f"{avg_depth(root_ord):>8.1f} {math.log2(n):>8.1f}")
-        # TODO: замерить bench_search для обоих деревьев на одинаковых
-        #       запросах и включить сравнение времени в отчёт
-    # TODO: построить графики h(n) для обоих потоков на фоне log2(n) и n
-    #       (matplotlib) и включить их в отчёт
-    # TODO: в отчёте объяснить деградацию операций до O(n), привести справку
-    #       об AVL (высота <= 1.44*log2(n), цена балансировки) и
-    #       вывод-рекомендацию о выборе структуры
+        # Одинаковые ключи, но разный порядок вставки
+        keys_ord = ordered_keys(n)
+        keys_rand = keys_ord.copy()
+        rng.shuffle(keys_rand)
+
+        root_rand = build_bst(keys_rand)
+        root_ord = build_bst(keys_ord)
+
+        # Высота деревьев
+        h_rand = tree_height(root_rand)
+        h_ord = tree_height(root_ord)
+
+        # Средняя глубина
+        d_rand = avg_depth(root_rand)
+        d_ord = avg_depth(root_ord)
+
+        # Одинаковые поисковые запросы для двух деревьев
+        queries = rng.sample(keys_ord, min(n, 100))
+
+        t_rand = bench_search(root_rand, queries)
+        t_ord = bench_search(root_ord, queries)
+
+        heights_rand.append(h_rand)
+        heights_ord.append(h_ord)
+        depths_rand.append(d_rand)
+        depths_ord.append(d_ord)
+        search_rand.append(t_rand)
+        search_ord.append(t_ord)
+
+        print(
+            f"{n:>7} {h_rand:>8} {d_rand:>8.1f} "
+            f"{h_ord:>8} {d_ord:>8.1f} "
+            f"{math.log2(n):>8.1f} "
+            f"{t_rand:>12.6f} {t_ord:>12.6f}"
+        )
+
+    # Опорные кривые
+    log_values = [math.log2(n) for n in SIZES]
+
+    # График 1: высота BST
+    plt.figure(figsize=(10, 6))
+
+    plt.plot(SIZES, heights_rand, "o-", label="Случайный BST")
+    plt.plot(SIZES, heights_ord, "o-", label="Упорядоченный BST")
+    plt.plot(SIZES, log_values, "--", label="log2(n)")
+    plt.plot(SIZES, SIZES, "--", label="n")
+
+    plt.xlabel("Количество узлов n")
+    plt.ylabel("Высота дерева h")
+    plt.title("Зависимость высоты BST от количества узлов")
+    plt.legend()
+    plt.grid(True)
+
+    plt.savefig("bst_height.png", dpi=150, bbox_inches="tight")
+    plt.close()
+
+    # График 2: средняя глубина
+    plt.figure(figsize=(10, 6))
+
+    plt.plot(SIZES, depths_rand, "o-", label="Случайный BST")
+    plt.plot(SIZES, depths_ord, "o-", label="Упорядоченный BST")
+    plt.plot(SIZES, log_values, "--", label="log2(n)")
+    plt.plot(SIZES, SIZES, "--", label="n")
+
+    plt.xlabel("Количество узлов n")
+    plt.ylabel("Средняя глубина узла")
+    plt.title("Зависимость средней глубины узла от n")
+    plt.legend()
+    plt.grid(True)
+
+    plt.savefig("bst_avg_depth.png", dpi=150, bbox_inches="tight")
+    plt.close()
+
+    print("\nГрафики сохранены:")
+    print("bst_height.png")
+    print("bst_avg_depth.png")
+
 
 
 def main() -> None:
