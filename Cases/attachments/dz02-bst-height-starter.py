@@ -7,7 +7,7 @@
 (docs/ai-verification.md). Класс BST из ЛР 5 рекомендуется подключить как
 модуль; ниже дан минимальный узел и сигнатуры на случай автономного запуска.
 
-Запуск: python dz02-bst-height-starter.py --variant N
+Запуск: python3 dz02-bst-height-starter.py --variant N
 """
 from __future__ import annotations
 
@@ -41,7 +41,26 @@ def insert_iter(root: Node | None, key: int) -> Node:
     Дубликаты игнорируются (ключи в эксперименте уникальны).
     """
     # TODO: спуститься от корня циклом до свободной позиции и подвесить узел
-    raise NotImplementedError
+    if root is None:
+        root = Node(key)
+        return root
+    i = root
+    while True:
+        if i.key > key:
+            if i.left is not None:
+                i = i.left
+            else:
+                i.left = Node(key)
+                break
+        elif i.key < key:
+            if i.right is not None:
+                i = i.right
+            else:
+                i.right = Node(key)
+                break
+        else:
+            break
+    return root
 
 
 def build_bst(keys: list[int]) -> Node | None:
@@ -64,31 +83,89 @@ def tree_height(root: Node | None) -> int:
     (обход в ширину или в глубину с явным стеком/очередью).
     """
     # TODO: реализовать итеративный обход с отслеживанием глубины
-    raise NotImplementedError
+    if root == None:
+        return -1
+    stack = [(root, 0)]
+    max_depth = 0
+    while stack:
+        node, depth = stack.pop()
+        max_depth = max(max_depth, depth)
+
+        if node.left is not None:
+            stack.append((node.left, depth + 1))
+
+        if node.right is not None:
+            stack.append((node.right, depth + 1))
+    return max_depth
 
 
 def sum_depths(root: Node | None) -> int:
     """Сумма глубин всех узлов (глубина корня — 0). Итеративно."""
     # TODO: обойти дерево, накапливая глубину каждого узла
-    raise NotImplementedError
+    if root == None:
+        return 0
+    stack = [(root, 0)]
+    sum_depth = 0
+    while stack:
+        node, depth = stack.pop()
+        sum_depth += depth
+
+        if node.left is not None:
+            stack.append((node.left, depth + 1))
+
+        if node.right is not None:
+            stack.append((node.right, depth + 1))
+    return sum_depth
 
 
 def count_nodes(root: Node | None) -> int:
     """Число узлов дерева. Итеративно."""
     # TODO: реализовать подсчёт узлов
-    raise NotImplementedError
+    if root == None:
+        return 0
+    stack = [root]
+    count_nodes = 0
+    while stack:
+        node = stack.pop()
+        count_nodes += 1
+
+        if node.left is not None:
+            stack.append(node.left,)
+
+        if node.right is not None:
+            stack.append(node.right)
+    return count_nodes
 
 
 def avg_depth(root: Node | None) -> float:
     """Средняя глубина узла: sum_depths / count_nodes (0.0 для пустого)."""
     # TODO: выразить через sum_depths и count_nodes, обработать пустое дерево
-    raise NotImplementedError
+    if root == None:
+        return 0.0
+    return sum_depths(root) / count_nodes(root)
 
 
 def inorder_keys(root: Node | None) -> list[int]:
     """Ключи in-order-обхода (итеративно, с явным стеком) — для верификации."""
     # TODO: реализовать итеративный in-order
-    raise NotImplementedError
+    if root == None:
+        return []
+    current = root
+    stack = []
+    result = []
+    while current is not None or stack:
+        if current is not None:
+            stack.append(current)
+            current = current.left
+
+        else: 
+            current = stack.pop()
+            result.append(current.key)
+            current = current.right
+
+    return result
+
+
 
 
 # ---------------------------------------------------------------------------
