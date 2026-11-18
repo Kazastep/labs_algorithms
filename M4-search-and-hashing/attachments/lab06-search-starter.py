@@ -18,6 +18,7 @@ import bisect
 import random
 import statistics
 import time
+import matplotlib.pyplot as plt
 
 # ---------------------------------------------------------------------------
 # 1. Алгоритмы поиска (реализуются вручную, без in/index/bisect в основной части)
@@ -28,10 +29,17 @@ def linear_search(a: list[int], key: int) -> tuple[int, int]:
     """Линейный поиск первого вхождения key.
 
     Возвращает (индекс первого вхождения или -1, число сравнений ключей).
-    Ожидаемая сложность: TODO (обосновать в отчёте).
+    Ожидаемая сложность: O(n).
     """
     # TODO: реализовать проход слева направо со счётчиком сравнений
-    raise NotImplementedError
+    count = 0
+    len_arr = len(a)
+    for ind in range(len_arr):
+        count += 1
+        if a[ind] == key:
+            return ind, count
+    
+    return -1, count
 
 
 def binary_search(a: list[int], key: int) -> tuple[int, int]:
@@ -40,12 +48,25 @@ def binary_search(a: list[int], key: int) -> tuple[int, int]:
     Возвращает (индекс любого вхождения или -1, число сравнений ключей).
     Аккуратно поддерживайте инвариант обеих границ lo и hi: искомый элемент,
     если он есть, всегда лежит в текущем отрезке; цикл обязан завершаться.
-    Ожидаемая сложность: TODO.
+    Ожидаемая сложность: O(log n).
     """
     # TODO: реализовать через инвариант границ lo <= hi (или lo < hi — но
     # TODO: тогда согласовать вычисление mid и сужение отрезка!)
-    raise NotImplementedError
-
+    count = 0
+    lo = 0
+    hi = len(a) - 1
+    while lo <= hi:
+        mid = (lo + hi) // 2
+        count += 1
+        if key > a[mid]:
+            lo = mid + 1
+        else:
+            count += 1
+            if key < a[mid]:
+                hi = mid - 1
+            else:
+                return mid, count
+    return -1, count
 
 def interpolation_search(a: list[int], key: int) -> tuple[int, int]:
     """Интерполяционный поиск key в отсортированном массиве.
@@ -56,7 +77,40 @@ def interpolation_search(a: list[int], key: int) -> tuple[int, int]:
     key за пределы [a[lo], a[hi]]. Средняя сложность на равномерных данных: TODO.
     """
     # TODO: реализовать с зондом по формуле интерполяции и счётчиком сравнений
-    raise NotImplementedError
+    count = 0
+    lo = 0
+    hi = len(a) - 1
+    
+    while lo <= hi:
+
+        # Проверка на деление на ноль
+        if a[lo] == a[hi]:
+            count += 1
+            if key == a[lo]:
+                return lo, count
+            else:
+                return -1, count
+
+        # Проверка на нахождение key в массиве
+        count += 1
+        if a[hi] < key:
+            return -1, count
+        count += 1
+        if a[lo] > key:
+            return -1, count
+        
+        mid = lo + (key - a[lo]) * (hi - lo) // (a[hi] - a[lo])
+        count += 1
+        if key > a[mid]:
+            lo = mid + 1
+        else:
+            count += 1
+            if key < a[mid]:
+                hi = mid - 1
+            else:
+                return mid, count
+    return -1, count
+
 
 
 # ---------------------------------------------------------------------------
@@ -169,23 +223,83 @@ def mean_comparisons(fn, a: list[int], keys: list[int]) -> float:
 
 def run_benchmarks(seed: int) -> None:
     rng = random.Random(seed)
+
     for distribution in ("uniform", "exponential"):
         print(f"\nРаспределение: {distribution}")
+
+        # Результаты для построения графиков
+        results = {
+            present: {
+                name: {"n": [], "comparisons": [], "time": []}
+                for name, _ in ALGORITHMS
+            }
+            for present in (True, False)
+        }
+
         for n in SIZES:
             a = make_dataset(n, distribution, rng)
+
             for present in (True, False):
                 keys = pick_keys(a, rng, N_KEYS, present)
                 label = "есть" if present else "нет"
+
                 for name, fn in ALGORITHMS:
                     if name == "linear" and n > 30_000:
-                        continue  # линейный поиск: большие n занимают минуты
-                    print(f"  n={n:>7}  ключ {label:<4}  {name:<13}"
-                          f"  сравнений={mean_comparisons(fn, a, keys):>10.1f}"
-                          f"  t={bench(fn, a, keys):.6f} c")
-    # TODO: построить графики «среднее число сравнений от n» и «время от n»
-    # TODO: (matplotlib, отдельно для каждого распределения) и включить в отчёт;
-    # TODO: объяснить, когда интерполяционный поиск превосходит бинарный
-    # TODO: и на каких данных он деградирует к O(n).
+                        continue
+
+                    comparisons = mean_comparisons(fn, a, keys)
+                    elapsed = bench(fn, a, keys)
+
+                    print(
+                        f"  n={n:>7}  ключ {label:<4}  {name:<13}"
+                        f"  сравнений={comparisons:>10.1f}"
+                        f"  t={elapsed:.6f} c"
+                    )
+
+                    # Сохраняем результаты
+                    data = results[present][name]
+                    data["n"].append(n)
+                    data["comparisons"].append(comparisons)
+                    data["time"].append(elapsed)
+
+        for present in (True, False):
+            label = "есть" if present else "нет"
+
+            for metric, ylabel in (
+                ("comparisons", "Среднее число сравнений"),
+                ("time", "Время выполнения (с)")
+            ):
+                plt.figure(figsize=(10, 6))
+
+                for name, _ in ALGORITHMS:
+                    data = results[present][name]
+
+                    plt.plot(
+                        data["n"],
+                        data[metric],
+                        marker="o",
+                        label=name
+                    )
+
+                plt.title(
+                    f"Распределение: {distribution}, ключ {label}"
+                )
+                plt.xlabel("Размер массива n")
+                plt.ylabel(ylabel)
+                plt.xscale("log")
+                plt.grid(True)
+                plt.legend()
+                plt.tight_layout()
+
+                # Сохраняем график для отчёта
+                filename = (
+                    f"{distribution}_"
+                    f"{'present' if present else 'absent'}_"
+                    f"{metric}.png"
+                )
+
+                plt.savefig(filename, dpi=150)
+                plt.close()
 
 
 def main() -> None:
