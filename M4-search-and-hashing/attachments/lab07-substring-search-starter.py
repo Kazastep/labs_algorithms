@@ -154,7 +154,12 @@ def bad_char_table(pattern: str) -> dict[str, int]:
     последнего вхождения в pattern. Используется Бойером–Муром для сдвига.
     """
     # TODO: один проход по шаблону
-    raise NotImplementedError
+    result = {}
+
+    for i in range(len(pattern)):
+        result[pattern[i]] = i
+
+    return result
 
 
 def boyer_moore_search(text: str, pattern: str) -> tuple[list[int], int]:
@@ -166,7 +171,36 @@ def boyer_moore_search(text: str, pattern: str) -> tuple[list[int], int]:
     Ожидаемая сложность: TODO (средний и худший случаи).
     """
     # TODO: использовать bad_char_table; считать сравнения символов
-    raise NotImplementedError
+    if not pattern or len(pattern) > len(text):
+        return [], 0
+
+    n = len(text)
+    m = len(pattern)
+
+    table = bad_char_table(pattern)
+    i = 0
+    comp = 0
+    result = []
+
+    while i <= n - m:
+        j = m - 1
+
+        while j >= 0:
+            comp += 1
+
+            if text[i + j] == pattern[j]:
+                j -= 1
+            else:
+                break
+
+        if j == -1:
+            result.append(i)
+            i += 1
+        else: 
+            bad_char = text[i + j]
+            last = table.get(bad_char, -1)
+            i += max(1, j - last)
+    return result, comp
 
 
 # ---------------------------------------------------------------------------
