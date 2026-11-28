@@ -23,6 +23,9 @@ import random
 import statistics
 import time
 
+import matplotlib.pyplot as plt
+from pathlib import Path
+
 # ---------------------------------------------------------------------------
 # 1. Алгоритмы поиска подстрок (реализуются вручную, без re и str.find
 #    в основной части; str.find используется только в эталоне для сверки)
@@ -323,30 +326,99 @@ def run_benchmarks(seed: int) -> None:
         "малый алфавит (ab)": make_small_alphabet_text(rng, TEXT_SIZE),
         "естественно-подобный": make_natural_text(rng, TEXT_SIZE),
     }
+
     algorithms = [
         ("наивный", naive_search),
         ("КМП", kmp_search),
         ("Рабин–Карп", rabin_karp_search),
         ("Бойер–Мур", boyer_moore_search),
     ]
+
+    results = []
+
     for text_name, text in texts.items():
         for m in PATTERN_LENGTHS:
-            # шаблон берём из самого текста (вхождение гарантировано)
-            # и дополнительно вставляем ещё несколько копий
+
             start = rng.randrange(0, len(text) - m + 1)
             pattern = text[start:start + m]
             sample = plant_pattern(rng, text, pattern, 5)
+
             print(f"\nТекст: {text_name}, |T| = {len(sample)}, |P| = {m}")
+
             for name, search in algorithms:
                 occurrences, comparisons = search(sample, pattern)
                 t = bench(search, sample, pattern)
+
                 print(f"  {name:<12} вхождений = {len(occurrences):>5}  "
                       f"сравнений = {comparisons:>10}  t = {t:.6f} c")
-    # TODO: свести результаты в таблицы/графики (сравнения и время
-    #       в зависимости от длины шаблона и типа текста);
-    # TODO: сопоставить наблюдения с теоретическими оценками и написать
-    #       отчёт о применимости: когда выбирать КМП, Рабина–Карпа,
-    #       Бойера–Мура (размер алфавита, длина шаблона, характер текста).
+
+                results.append({
+                    "text_type": text_name,
+                    "algorithm": name,
+                    "pattern_length": m,
+                    "comparisons": comparisons,
+                    "time": t
+                })
+
+    plot_results(results)
+
+def plot_results(results: list[dict]) -> None:
+    Path("graphs").mkdir(exist_ok=True)
+
+    text_types = {
+        "малый алфавит (ab)": "small_alphabet",
+        "естественно-подобный": "natural_text"
+    }
+
+    algorithms = [
+        "наивный",
+        "КМП",
+        "Рабин–Карп",
+        "Бойер–Мур"
+    ]
+
+    metrics = {
+        "comparisons": "Количество сравнений символов",
+        "time": "Время выполнения, с"
+    }
+
+    for text_type, filename in text_types.items():
+        for metric, ylabel in metrics.items():
+
+            plt.figure(figsize=(10, 6))
+
+            for algorithm in algorithms:
+                data = [
+                    r for r in results
+                    if r["text_type"] == text_type
+                    and r["algorithm"] == algorithm
+                ]
+
+                x = [r["pattern_length"] for r in data]
+                y = [r[metric] for r in data]
+
+                plt.plot(
+                    x, y,
+                    marker="o",
+                    linewidth=2,
+                    label=algorithm
+                )
+
+            plt.title(f"{text_type}: {ylabel}")
+            plt.xlabel("Длина шаблона")
+            plt.ylabel(ylabel)
+            plt.xticks(PATTERN_LENGTHS)
+            plt.grid(True, alpha=0.3)
+            plt.legend()
+            plt.tight_layout()
+
+            plt.savefig(
+                f"graphs/{filename}_{metric}.png",
+                dpi=300
+            )
+
+    plt.show()
+    plt.close("all")
 
 
 def main() -> None:
