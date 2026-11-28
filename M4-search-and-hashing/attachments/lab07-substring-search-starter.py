@@ -75,13 +75,34 @@ def prefix_function(pattern: str) -> list[int]:
 
 
 def kmp_search(text: str, pattern: str) -> tuple[list[int], int]:
-    """Поиск Кнута–Морриса–Пратта. Ожидаемая сложность: TODO.
+    """Поиск Кнута–Морриса–Пратта. Ожидаемая сложность: O(n + m).
 
     После найденного вхождения продолжайте по префикс-функции —
     перекрывающиеся вхождения не должны теряться.
     """
     # TODO: использовать prefix_function; считать сравнения символов
-    raise NotImplementedError
+    if not pattern or len(pattern) > len(text):
+        return [], 0
+    pi = prefix_function(pattern)
+    i = 0
+    j = 0
+    comp = 0
+    m = len(pattern)
+    result = []
+    while i < len(text):
+        comp += 1
+        if text[i] == pattern[j]:
+            i += 1
+            j += 1
+        elif j > 0:
+            j = pi[j - 1]
+        else:
+            i += 1
+        if j == m:
+            result.append(i - m)
+            j = pi[j - 1]
+    return result, comp
+    
 
 
 def rabin_karp_search(text: str, pattern: str,
