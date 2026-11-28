@@ -61,7 +61,17 @@ def prefix_function(pattern: str) -> list[int]:
     Ожидаемая сложность построения: TODO (обосновать в отчёте).
     """
     # TODO: реализовать за линейное время (переходы по pi при несовпадении)
-    raise NotImplementedError
+    if len(pattern) <= 0:
+        return []
+    result = [0] * len(pattern)
+    for i in range(1, len(pattern)):
+        j = result[i-1]
+        while j > 0 and pattern[i] != pattern[j]:
+            j = result[j - 1]
+        if pattern[i] == pattern[j]:
+            j += 1
+            result[i] = j
+    return result
 
 
 def kmp_search(text: str, pattern: str) -> tuple[list[int], int]:
