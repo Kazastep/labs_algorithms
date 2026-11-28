@@ -14,7 +14,7 @@
 - таблицу плохого символа стройте словарём {символ: индекс}, а не списком
   на 256 позиций — тексты могут содержать произвольные символы Юникода.
 
-Запуск: python lab07-substring-search-starter.py --variant N
+Запуск: python3 lab07-substring-search-starter.py --variant 10
 """
 from __future__ import annotations
 
@@ -30,13 +30,28 @@ import time
 
 
 def naive_search(text: str, pattern: str) -> tuple[list[int], int]:
-    """Наивный поиск со сдвигом на одну позицию. Ожидаемая сложность: TODO.
+    """Наивный поиск со сдвигом на одну позицию. Ожидаемая сложность: O(mn).
 
     Эталон для сверки остальных алгоритмов: прост настолько, что в его
     корректности легко убедиться. Считайте каждое сравнение символов.
     """
     # TODO: двойной цикл; прерывать внутренний цикл при первом несовпадении
-    raise NotImplementedError
+    if len(pattern) > len(text) or len(pattern) == 0:
+        return [], 0
+    n = len(text)
+    m = len(pattern)
+    comp = 0
+    result = []
+    for i in range(n - m + 1):
+        for j in range(m):
+            comp += 1
+            if text[i + j] != pattern[j]:
+                break
+        else:
+            result.append(i)
+    return result, comp
+                
+
 
 
 def prefix_function(pattern: str) -> list[int]:
