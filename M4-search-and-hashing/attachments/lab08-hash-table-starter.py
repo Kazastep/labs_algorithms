@@ -6,7 +6,7 @@
 в соответствии с КИМ-08 и правилами использования генеративного ИИ
 (docs/ai-verification.md).
 
-Запуск: python lab08-hash-table-starter.py --variant N
+Запуск: python3 lab08-hash-table-starter.py --variant 10
 """
 from __future__ import annotations
 
@@ -31,8 +31,10 @@ def poly_hash(key: str, mod: int) -> int:
     распределение ключей по бакетам (обосновать в отчёте).
     """
     # TODO: реализовать по схеме Горнера, беря остаток на каждом шаге
-    raise NotImplementedError
-
+    h = 0
+    for char in key:
+        h = (h * P + ord(char)) % mod
+    return h
 
 def bad_hash(key: str, mod: int) -> int:
     """Заведомо плохая хеш-функция: только первый символ ключа.
@@ -85,25 +87,53 @@ class HashTable:
         """
         # TODO: найти ключ в своей цепочке; обновить либо добавить пару,
         # TODO: увеличить _size и при необходимости выполнить _rehash()
-        raise NotImplementedError
+        index = self._bucket_index(key)
+        bucket = self._buckets[index]
+        for i, (k, v) in enumerate(bucket):
+            # Проверить совпадение ключей
+            if k == key:
+                bucket[i] = (k, value)
+                return
+            # Если совпадают — заменить пару и выйти из метода
+        self._size += 1
+        bucket.append((key, value))
 
     def get(self, key: str, default: object = None) -> object:
         """Вернуть значение по ключу или default, если ключа нет."""
         # TODO: просмотреть цепочку бакета ключа
-        raise NotImplementedError
+        index = self._bucket_index(key)
+        bucket = self._buckets[index]
+        for i, (k, v) in enumerate(bucket):
+            if k == key:
+                return v
+        return default
 
     def delete(self, key: str) -> None:
         """Удалить ключ; если ключа нет — возбудить KeyError."""
         # TODO: удалить пару из цепочки, уменьшить _size
-        raise NotImplementedError
-
+        index = self._bucket_index(key)
+        bucket = self._buckets[index]
+        for i, (k, v) in enumerate(bucket):
+            if k == key:
+                bucket.pop(i)
+                self._size -= 1
+                return
+        raise KeyError(key)
+    
     def __len__(self) -> int:
         return self._size
 
     def _rehash(self) -> None:
         """Удвоить число бакетов и заново распределить все пары."""
         # TODO: создать новые бакеты и переложить пары по новым индексам
-        raise NotImplementedError
+        new_capacity = len(self._buckets) * 2
+        temp_bucket = [[] for _ in range(new_capacity)]
+        for bucket in self._buckets:
+            for k, v in bucket:
+                index = self._hash_fn(k, new_capacity)
+                temp_bucket[index].append((k, v))
+        self._buckets = temp_bucket
+
 
     def chain_lengths(self) -> list[int]:
         """Длины всех цепочек — сырьё для гистограммы."""
