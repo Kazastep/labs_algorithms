@@ -98,6 +98,9 @@ class HashTable:
         self._size += 1
         bucket.append((key, value))
 
+        if self.load_factor > self._max_load_factor:
+            self._rehash()
+
     def get(self, key: str, default: object = None) -> object:
         """Вернуть значение по ключу или default, если ключа нет."""
         # TODO: просмотреть цепочку бакета ключа
