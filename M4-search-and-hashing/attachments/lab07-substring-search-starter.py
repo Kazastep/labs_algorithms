@@ -55,25 +55,38 @@ def naive_search(text: str, pattern: str) -> tuple[list[int], int]:
     return result, comp
                 
 
-
-
 def prefix_function(pattern: str) -> list[int]:
     """Префикс-функция шаблона: pi[i] — длина наибольшего собственного
     префикса подстроки pattern[:i+1], совпадающего с её суффиксом.
 
-    Ожидаемая сложность построения: TODO (обосновать в отчёте).
+    Ожидаемая сложность построения: O(m).
     """
     # TODO: реализовать за линейное время (переходы по pi при несовпадении)
     if len(pattern) <= 0:
         return []
-    result = [0] * len(pattern)
-    for i in range(1, len(pattern)):
-        j = result[i-1]
-        while j > 0 and pattern[i] != pattern[j]:
-            j = result[j - 1]
+    m = len(pattern)
+    i = 1
+    j = 0
+    result = [0] * m
+    # for i in range(1, len(pattern)):
+    #     j = result[i-1]
+    #     while j > 0 and pattern[i] != pattern[j]:
+    #         j = result[j - 1]
+    #     if pattern[i] == pattern[j]:
+    #         j += 1
+    #         result[i] = j
+    # return result
+    while i < m:
         if pattern[i] == pattern[j]:
+            result[i] = j+1
+            i += 1
             j += 1
-            result[i] = j
+        else:
+            if j > 0:
+                j = result[j-1]
+            else:
+                result[i] = j
+                i += 1
     return result
 
 
@@ -101,7 +114,7 @@ def kmp_search(text: str, pattern: str) -> tuple[list[int], int]:
             j = pi[j - 1]
         else:
             i += 1
-        if j == m:
+        if j == m:  
             result.append(i - m)
             j = pi[j - 1]
     return result, comp
@@ -292,7 +305,7 @@ def make_small_alphabet_text(rng: random.Random, length: int) -> str:
 def make_natural_text(rng: random.Random, length: int) -> str:
     """Естественно-подобный текст: случайные слова лексикона через пробел."""
     words = []
-    total = 0
+    total = 0   
     while total < length:
         word = rng.choice(LEXICON)
         words.append(word)
