@@ -104,19 +104,20 @@ def kmp_search(text: str, pattern: str) -> tuple[list[int], int]:
     j = 0
     comp = 0
     m = len(pattern)
+    n = len(text)
     result = []
-    while i < len(text):
+    while i < n:
         comp += 1
         if text[i] == pattern[j]:
             i += 1
             j += 1
+            if j == m:  
+                result.append(i - m)
+                j = pi[j - 1]
         elif j > 0:
             j = pi[j - 1]
         else:
             i += 1
-        if j == m:  
-            result.append(i - m)
-            j = pi[j - 1]
     return result, comp
     
 
