@@ -294,7 +294,12 @@ def detector_metrics(found_lines: set[int],
     полнота при пустом answer_lines). Возвращает (precision, recall).
     """
     # TODO: пересечения множеств; аккуратно обработать пустые множества
-    raise NotImplementedError
+    TP = len(found_lines & answer_lines)
+    FP = len(found_lines - answer_lines)
+    FN = len(answer_lines - found_lines)
+    precision = TP / (TP + FP) if TP + FP > 0 else 0.0
+    recall = TP / (TP + FN)  if TP + FN > 0 else 0.0
+    return precision, recall
 
 
 # ---------------------------------------------------------------------------
