@@ -146,10 +146,15 @@ def event_frequencies(records: list[Record]) -> HashTable:
     """Частоты типов событий по процессам: ключ (process, event_type) → счётчик.
 
     Реализуется ТОЛЬКО на собственной HashTable (не dict/Counter).
-    Сложность подсчёта по журналу из n записей: TODO.
+    Сложность подсчёта по журналу из n записей: O(n).
     """
     # TODO: один проход по журналу; get + put для инкремента счётчика
-    raise NotImplementedError
+    ht = HashTable()
+    for timestamp, process, event_type, details in records:
+        key = (process, event_type)
+        value = ht.get(key, 0)
+        ht.put(key, value)
+    return ht
 
 
 def burst_windows(records: list[Record], event_type: str,
