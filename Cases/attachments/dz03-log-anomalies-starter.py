@@ -190,6 +190,31 @@ def burst_windows(records: list[Record], event_type: str,
     return result
 
 
+def prefix_function(pattern: str) -> list[int]:
+    """Префикс-функция шаблона: pi[i] — длина наибольшего собственного
+    префикса подстроки pattern[:i+1], совпадающего с её суффиксом.
+
+    Ожидаемая сложность построения: O(m).
+    """
+    # TODO: реализовать за линейное время (переходы по pi при несовпадении)
+    if len(pattern) <= 0:
+        return []
+    m = len(pattern)
+    i = 1
+    j = 0
+    result = [0] * m
+    while i < m:
+        if pattern[i] == pattern[j]:
+            result[i] = j+1
+            i += 1
+            j += 1
+        else:
+            if j > 0:
+                j = result[j-1]
+            else:
+                result[i] = j
+                i += 1
+    return result
 
 
 def find_all(text: str, pattern: str) -> list[int]:
@@ -197,11 +222,31 @@ def find_all(text: str, pattern: str) -> list[int]:
 
     Реализуется алгоритмом из ЛР 7 — КМП или Бойер–Мур; выбор обосновать
     в отчёте (длины сигнатур, размер алфавита, характер текста).
-    Ожидаемая сложность: TODO.
+    Ожидаемая сложность: O(n + m).
     """
     # TODO: префикс-функция (КМП) либо таблицы сдвигов (Бойер–Мур)
-    raise NotImplementedError
 
+    if not pattern or len(pattern) > len(text):
+        return []
+    pi = prefix_function(pattern)
+    i = 0
+    j = 0
+    m = len(pattern)
+    n = len(text)
+    result = []
+    while i < n:
+        if text[i] == pattern[j]:
+            i += 1
+            j += 1
+            if j == m:  
+                result.append(i - m)
+                j = pi[j - 1]
+        elif j > 0:
+            j = pi[j - 1]
+        else:
+            i += 1
+    return result
+    
 
 def find_signatures(records: list[Record],
                     signatures: list[str]) -> list[tuple[int, str, int]]:
