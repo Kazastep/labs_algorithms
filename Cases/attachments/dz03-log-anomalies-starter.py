@@ -19,6 +19,7 @@ import argparse
 import random
 import statistics
 import time
+import json
 from collections import Counter
 
 # Запись журнала: (timestamp, process, event_type, details)
@@ -256,14 +257,32 @@ def find_signatures(records: list[Record],
     вхождения в details), в порядке просмотра журнала. Использует find_all.
     """
     # TODO: пройти по записям, для каждой сигнатуры вызвать find_all
-    raise NotImplementedError
+    result = []
+    for i, (timestamp, process, event_type, details) in enumerate(records):
+        for signature in signatures:
+            find_in_record = find_all(details, signature)
+            for v in find_in_record:
+                    result.append((i, signature, v))
+    return result
 
 
 def load_answer_positions(path: str) -> set[int]:
     """Чтение файла-ответа генератора: номера строк журнала с внедрёнными
     аномалиями (для итоговой верификации детектора, не для разработки!)."""
     # TODO: разобрать файл-ответ, вернуть множество номеров строк
-    raise NotImplementedError
+    result = set()
+    with open(path, "r", encoding="utf-8") as file:
+        data = json.load(file)
+    for burst in data["bursts"]:
+        start = burst["start_index"]
+        end = burst["end_index"]
+        for i in range(start, end+1):
+           result.add(i)
+    for signature in data["signatures"]:
+       indices = signature["indices"]
+       result.update(indices)
+    return result
+
 
 
 def detector_metrics(found_lines: set[int],
