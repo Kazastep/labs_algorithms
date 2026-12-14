@@ -11,7 +11,7 @@ timestamp — время события в секундах от начала ж
 точкой), строки упорядочены по времени. Журнал и файл-ответ своего варианта:
     python ../scripts/generate_data.py --variant N --only logs
 
-Запуск: python3 dz03-log-anomalies-starter.py --variant 10 --log <журнал.csv> --answers <ответ.csv>
+Запуск: python3 dz03-log-anomalies-starter.py --variant 10 --log logs_events.csv --answers logs_answers.csv
 """
 from __future__ import annotations
 
@@ -21,6 +21,8 @@ import statistics
 import time
 import json
 from collections import Counter
+from datetime import datetime
+import matplotlib.pyplot as plt
 
 # Запись журнала: (timestamp, process, event_type, details)
 Record = tuple[float, str, str, str]
@@ -82,7 +84,7 @@ class HashTable:
         self.size += 1
         bucket.append((key, value))
 
-        if self.__len__() >= self.capacity:
+        if self.size / self.capacity > 0.75:
             self._rehash()
 
     def get(self, key: tuple[str, str], default: object = None) -> object:
@@ -117,6 +119,7 @@ class HashTable:
                 index = self.poly_hash(k, new_capacity)
                 temp_bucket[index].append((k, v))
         self.buckets = temp_bucket
+        self.capacity = new_capacity
 
 
 # ---------------------------------------------------------------------------
@@ -137,8 +140,8 @@ def parse_log(path: str) -> list[Record]:
         for line in file:
             line = line.split(";")
             timestamp, process, event_type, details = line
-            timestamp = float(timestamp)
-            result.append((timestamp, process, event_type, details))
+            dt = datetime.fromisoformat("2026-03-01T08:00:03")
+            result.append((dt, process, event_type, details))
     return result
 
 
@@ -154,7 +157,7 @@ def event_frequencies(records: list[Record]) -> HashTable:
     for timestamp, process, event_type, details in records:
         key = (process, event_type)
         value = ht.get(key, 0)
-        ht.put(key, value)
+        ht.put(key, value + 1)
     return ht
 
 
@@ -407,19 +410,84 @@ def bench(fn, *args) -> float:
     return statistics.median(times)
 
 
-def run_benchmarks(records: list[Record]) -> None:
-    """Замеры этапов детектора на префиксах журнала разного размера."""
-    sizes = [n for n in (1_000, 3_000, 10_000, 30_000, 100_000) if n <= len(records)]
+def run_benchmarks(
+    records: list[Record],
+    event_type: str,
+    threshold: int,
+    signatures: list[str]
+) -> None:
+
+    sizes = [
+        n for n in (1_000, 3_000, 10_000, 30_000, 100_000)
+        if n <= len(records)
+    ]
+
+    freq_times = []
+    burst_times = []
+    signature_times = []
+
     for n in sizes:
         prefix = records[:n]
+
+        t_freq = bench(event_frequencies, prefix)
+
+        t_burst = bench(
+            burst_windows, prefix, event_type, WINDOW, threshold
+        )
+
+        t_signature = bench(
+            find_signatures, prefix, signatures
+        )
+
+        freq_times.append(t_freq)
+        burst_times.append(t_burst)
+        signature_times.append(t_signature)
+
         print(f"\nn={n}:")
-        print(f"  частоты:    t={bench(event_frequencies, prefix):.6f} c")
-        print(f"  окно {WINDOW:.0f} c:   t="
-              f"{bench(burst_windows, prefix, 'AUTH_FAIL', WINDOW, 5):.6f} c")
-        print(f"  сигнатуры:  t={bench(find_signatures, prefix, ['segfault']):.6f} c")
-    # TODO: подставить тип события, порог и сигнатуры своего варианта;
-    # TODO: построить графики «время — размер журнала» и сопоставить
-    #       наблюдаемый рост с аналитическими оценками сложности в отчёте.
+        print(f"  Частоты:   {t_freq:.6f} с")
+        print(f"  Окна:      {t_burst:.6f} с")
+        print(f"  Сигнатуры: {t_signature:.6f} с")
+
+    plt.figure(figsize=(10, 6))
+
+    plt.plot(sizes, freq_times, marker="o", label="HashTable")
+    plt.plot(sizes, burst_times, marker="o", label="Sliding Window")
+    plt.plot(sizes, signature_times, marker="o", label="KMP")
+
+    plt.xlabel("Количество записей")
+    plt.ylabel("Время, с")
+    plt.title("Производительность этапов детектора")
+
+    plt.legend()
+    plt.grid(True)
+    plt.tight_layout()
+    plt.savefig("benchmark_dz03.png")
+    plt.close()
+
+
+def burst_positions(
+    records: list[Record],
+    windows: list[tuple[float, float, int]],
+    event_type: str
+) -> set[int]:
+
+    result = set()
+    j = 0
+
+    for i, (timestamp, _, event, _) in enumerate(records):
+
+        while j < len(windows) and timestamp >= windows[j][1]:
+            j += 1
+
+        if j == len(windows):
+            break
+
+        start, end, _ = windows[j]
+
+        if event == event_type and start <= timestamp < end:
+            result.add(i)
+
+    return result
 
 
 # ---------------------------------------------------------------------------
@@ -429,20 +497,120 @@ def run_benchmarks(records: list[Record]) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--variant", type=int, required=True, help="номер варианта")
-    ap.add_argument("--log", help="путь к CSV-журналу (generate_data.py --only logs)")
-    ap.add_argument("--answers", help="путь к файлу-ответу с позициями аномалий")
+
+    ap.add_argument("--variant", type=int, required=True)
+    ap.add_argument("--log")
+    ap.add_argument("--answers")
+
+    ap.add_argument("--event-type")
+    ap.add_argument("--threshold", type=int)
+    ap.add_argument("--signatures", nargs="+")
+
     args = ap.parse_args()
-    seed = 30 + args.variant  # единый seed варианта (docs/reproducibility.md)
+
+    seed = 30 + args.variant
     random.seed(seed)
+
     self_check()
-    if args.log:
-        records = parse_log(args.log)
-        run_benchmarks(records)
-        # TODO: запустить детектор целиком (частоты, окна, сигнатуры) на журнале
-        #       своего варианта и собрать номера строк найденных аномалий;
-        # TODO: при заданном --answers вычислить точность и полноту через
-        #       load_answer_positions + detector_metrics и вывести результат.
+
+    if not args.log:
+        return
+
+    if (
+        args.event_type is None
+        or args.threshold is None
+        or args.signatures is None
+    ):
+        ap.error(
+            "Укажите --event-type, --threshold и --signatures"
+        )
+
+    records = parse_log(args.log)
+
+    print(f"Количество записей: {len(records)}")
+
+    # 1. Частотный анализ
+
+    frequencies = event_frequencies(records)
+
+    print("\nЧастоты событий:")
+
+    for key, count in frequencies.items():
+        print(key, count)
+
+    # 2. Поиск всплесковых аномалий
+
+    windows = burst_windows(
+        records,
+        args.event_type,
+        WINDOW,
+        args.threshold
+    )
+
+    print(f"\nНайдено всплесковых окон: {len(windows)}")
+
+    for start, end, count in windows:
+        print(f"[{start}; {end}): {count}")
+
+    # 3. Поиск сигнатурных аномалий
+
+    matches = find_signatures(
+        records,
+        args.signatures
+    )
+
+    print(f"\nНайдено вхождений сигнатур: {len(matches)}")
+
+    for match in matches:
+        print(match)
+
+    # 4. Сбор индексов аномальных строк
+
+    found_lines = burst_positions(
+        records,
+        windows,
+        args.event_type
+    )
+
+    for line_index, signature, position in matches:
+        found_lines.add(line_index)
+
+    print(f"\nАномальных строк: {len(found_lines)}")
+
+    # 5. Бенчмаркинг
+
+    run_benchmarks(
+        records,
+        args.event_type,
+        args.threshold,
+        args.signatures
+    )
+
+    # 6. Итоговая верификация
+
+    if args.answers:
+        answer_lines = load_answer_positions(args.answers)
+
+        precision, recall = detector_metrics(
+            found_lines,
+            answer_lines
+        )
+
+        TP = found_lines & answer_lines
+        FP = found_lines - answer_lines
+        FN = answer_lines - found_lines
+
+        print("\nВерификация детектора:")
+
+        print(f"TP: {len(TP)}")
+        print(f"FP: {len(FP)}")
+        print(f"FN: {len(FN)}")
+
+        print(f"Precision: {precision:.4f}")
+        print(f"Recall: {recall:.4f}")
+
+        print(f"Ложные срабатывания: {sorted(FP)}")
+        print(f"Пропущенные аномалии: {sorted(FN)}")
 
 
 if __name__ == "__main__":
