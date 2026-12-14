@@ -11,7 +11,7 @@ timestamp — время события в секундах от начала ж
 точкой), строки упорядочены по времени. Журнал и файл-ответ своего варианта:
     python ../scripts/generate_data.py --variant N --only logs
 
-Запуск: python dz03-log-anomalies-starter.py --variant N --log <журнал.csv> --answers <ответ.csv>
+Запуск: python3 dz03-log-anomalies-starter.py --variant 10 --log <журнал.csv> --answers <ответ.csv>
 """
 from __future__ import annotations
 
@@ -41,30 +41,81 @@ class HashTable:
     def __init__(self, capacity: int = 8) -> None:
         self.capacity = capacity
         self.size = 0
-        self.buckets: list[list[tuple[object, object]]] = [[] for _ in range(capacity)]
+        self.buckets: list[list[tuple[tuple[str, str], object]]] = [[] for _ in range(capacity)]
 
-    def _index(self, key: object) -> int:
+    @staticmethod
+    def poly_hash(key: tuple[str, str], mod: int) -> int:
+        """Полиномиальный хеш строки по модулю mod.
+
+        h(s) = (s[0]·P^(k-1) + s[1]·P^(k-2) + … + s[k-1]) mod mod,
+        где s[i] — код символа (ord). Ожидаемое свойство: равномерное
+        распределение ключей по бакетам (обосновать в отчёте).
+        """
+        # TODO: реализовать по схеме Горнера, беря остаток на каждом шаге
+        h = 0
+        for i in key:
+            for char in i:
+                h = (h * 31 + ord(char)) % mod
+        return h 
+
+    def _index(self, key: tuple[str, str]) -> int:
         """Индекс бакета для ключа (ключи — кортежи строк). Сложность: TODO."""
         # TODO: собственная хеш-функция + приведение к диапазону бакетов
-        raise NotImplementedError
+        return self.poly_hash(key, len(self.buckets))
 
-    def put(self, key: object, value: object) -> None:
+
+    def put(self, key: tuple[str, str], value: object) -> None:
         """Вставка или обновление; при переполнении — рехеширование.
 
         Амортизированная сложность: TODO (обосновать в отчёте).
         """
         # TODO: найти ключ в цепочке, обновить или добавить; следить за size
-        raise NotImplementedError
+        index = self._index(key)
+        bucket = self.buckets[index]
+        for i, (k, v) in enumerate(bucket):
+            # Проверить совпадение ключей
+            if k == key:
+                bucket[i] = (k, value)
+                return
+            # Если совпадают — заменить пару и выйти из метода
+        self.size += 1
+        bucket.append((key, value))
 
-    def get(self, key: object, default: object = None) -> object:
-        """Значение по ключу либо default. Ожидаемая сложность: TODO."""
+        if self.__len__() >= self.capacity:
+            self._rehash()
+
+    def get(self, key: tuple[str, str], default: object = None) -> object:
+        """Значение по ключу либо default. Ожидаемая сложность: O(1)."""
         # TODO: поиск по цепочке своего бакета
-        raise NotImplementedError
+        index = self._index(key)
+        bucket = self.buckets[index]
+        for i, (k, v) in enumerate(bucket):
+            if k == key:
+                return v
+        return default
 
-    def items(self) -> list[tuple[object, object]]:
+    def items(self) -> list[tuple[tuple[str, str], object]]:
         """Все пары (ключ, значение) — для сверки с эталоном (dict/Counter)."""
         # TODO: собрать пары из всех цепочек
-        raise NotImplementedError
+        result = []
+        for bucket in self.buckets:
+            for pair in bucket:
+                result.append(pair)
+        return result
+
+    def __len__(self) -> int:
+        return self.size
+
+    def _rehash(self) -> None:
+        """Удвоить число бакетов и заново распределить все пары."""
+        # TODO: создать новые бакеты и переложить пары по новым индексам
+        new_capacity = len(self.buckets) * 2
+        temp_bucket = [[] for _ in range(new_capacity)]
+        for bucket in self.buckets:
+            for k, v in bucket:
+                index = self.poly_hash(k, new_capacity)
+                temp_bucket[index].append((k, v))
+        self.buckets = temp_bucket
 
 
 # ---------------------------------------------------------------------------
@@ -79,7 +130,16 @@ def parse_log(path: str) -> list[Record]:
     Поле details может содержать любые символы, кроме «;» и перевода строки.
     """
     # TODO: построчное чтение, разбор по «;», преобразование timestamp во float
-    raise NotImplementedError
+    result = []
+    with open(path, 'r', encoding='utf-8') as file:
+        next(file, None)
+        for line in file:
+            line = line.split(";")
+            timestamp, process, event_type, details = line
+            timestamp = float(timestamp)
+            result.append((timestamp, process, event_type, details))
+    return result
+
 
 
 def event_frequencies(records: list[Record]) -> HashTable:
