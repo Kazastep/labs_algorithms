@@ -167,10 +167,29 @@ def burst_windows(records: list[Record], event_type: str,
     число таких событий в окне превышает threshold, в результат добавляется
     (t_начала, t_конца, счётчик). Журнал упорядочен по времени.
 
-    Реализовать за ОДИН проход методом двух указателей. Сложность: TODO.
+    Реализовать за ОДИН проход методом двух указателей. Сложность: O(n).
     """
     # TODO: отфильтровать времена событий нужного типа; два указателя по окну
-    raise NotImplementedError
+    result = []
+    times = []
+
+    for timestamp, process, event, details in records:
+        if event == event_type:
+            times.append(timestamp)
+
+    left_side = 0
+    right_side = 0
+    while left_side < len(times):
+        while right_side < len(times) and times[right_side] < times[left_side] + window:
+            right_side += 1
+        if left_side == 0 or times[left_side] != times[left_side - 1]:
+            count = right_side - left_side
+        if count > threshold:
+            result.append((times[left_side], times[left_side] + window, count))
+        left_side += 1
+    return result
+
+
 
 
 def find_all(text: str, pattern: str) -> list[int]:
