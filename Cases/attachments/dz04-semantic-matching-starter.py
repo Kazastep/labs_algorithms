@@ -198,7 +198,17 @@ def lsh_top_k(query: Vector, base: list[Vector], k: int,
 def recall_at_k(exact_ids: list[int], approx_ids: list[int]) -> float:
     """Доля точных top-k ответов, найденных приближённым поиском (0.0–1.0)."""
     # TODO: |пересечение| / |точный ответ|
-    raise NotImplementedError
+    if not exact_ids:
+        return 0.0
+
+    exact = set(exact_ids)
+    approx = set(approx_ids)
+
+    intersection = exact & approx
+
+    result = len(intersection) / len(exact_ids)
+
+    return result
 
 
 # ---------------------------------------------------------------------------
