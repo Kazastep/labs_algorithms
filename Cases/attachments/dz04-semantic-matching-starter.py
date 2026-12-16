@@ -6,8 +6,8 @@
 в соответствии с КИМ-04 и правилами использования генеративного ИИ
 (docs/ai-verification.md).
 
-Запуск:  python dz04-semantic-matching-starter.py --variant N
-Данные:  python scripts/generate_data.py --variant N --only embeddings
+Запуск:  python3 dz04-semantic-matching-starter.py --variant 10
+Данные:  python3 scripts/generate_data.py --variant 10 --only embeddings
          (из корня репозитория). Для отладки заготовка использует встроенный
          генератор кластерных псевдо-эмбеддингов с тем же seed; итоговые
          замеры и recall@k в отчёте — на данных своего варианта.
@@ -19,6 +19,8 @@ import math
 import random
 import statistics
 import time
+
+import matplotlib.pyplot as plt
 
 Vector = list[float]
 
@@ -60,7 +62,7 @@ def cosine_similarity(u: Vector, v: Vector) -> float:
         scalar += x * y
         sum_u += x ** 2
         sum_v += y ** 2
-    result = scalar / (sum_u * sum_v)
+    result = scalar / (math.sqrt(sum_u) * math.sqrt(sum_v))
     return result
 
 
@@ -283,51 +285,143 @@ def self_check() -> None:
 #    (методика бенчмаркинга — docs/reproducibility.md)
 # ---------------------------------------------------------------------------
 
-
 def bench_per_query(fn, queries: list[Vector]) -> float:
     """Медиана времени одного запроса по REPEATS прогонам серии, с прогревом."""
-    fn(queries[0])  # прогрев — не учитывается
+    fn(queries[0])
+
     times = []
+
     for _ in range(REPEATS):
         t0 = time.perf_counter()
+
         for q in queries:
             fn(q)
-        times.append((time.perf_counter() - t0) / len(queries))
-    return statistics.median(times)
 
+        times.append(
+            (time.perf_counter() - t0) / len(queries)
+        )
+
+    return statistics.median(times)
 
 def run_experiment(seed: int) -> None:
     rng = random.Random(seed)
-    vacancies = make_clustered_vectors(rng, 5_000)   # база поиска
-    resumes = make_clustered_vectors(rng, 100)       # запросы
 
-    # Точный поиск — эталон полноты (recall@K = 1.0 по определению).
-    exact_answers = [exact_top_k(q, vacancies, K) for q in resumes]
-    t_exact = bench_per_query(lambda q: exact_top_k(q, vacancies, K), resumes)
-    print(f"линейный скан:  t = {t_exact * 1e3:8.3f} мс/запрос   recall@{K} = 1.000")
+    vacancies = make_clustered_vectors(rng, 5_000)
+    resumes = make_clustered_vectors(rng, 100)
 
+    # Результаты эксперимента
+    labels = ["Линейный скан"]
+    times = []
+    recalls = [1.0]
+    speedups = [1.0]
+
+    # Точный поиск
+    exact_answers = [
+        exact_top_k(q, vacancies, K)
+        for q in resumes
+    ]
+
+    t_exact = bench_per_query(
+        lambda q: exact_top_k(q, vacancies, K),
+        resumes
+    )
+
+    times.append(t_exact * 1000)
+
+    # Приближённый поиск
     for m in M_BITS:
         planes = random_hyperplanes(m, DIM, rng)
         table = BucketHashTable()
-        for j, v in enumerate(vacancies):  # построение индекса
-            table.add(lsh_signature(v, planes), j)
-        t_lsh = bench_per_query(
-            lambda q: lsh_top_k(q, vacancies, K, planes, table), resumes)
-        recall = statistics.fmean(
-            recall_at_k(exact_answers[i],
-                        lsh_top_k(q, vacancies, K, planes, table))
-            for i, q in enumerate(resumes))
-        print(f"LSH  m = {m:>2}:    t = {t_lsh * 1e3:8.3f} мс/запрос   "
-              f"recall@{K} = {recall:.3f}")
 
-    # TODO: повторить эксперимент на данных своего варианта
-    #       (python scripts/generate_data.py --variant N --only embeddings)
-    #       и подтвердить корректность точного поиска на файле эталонных соответствий;
-    # TODO: построить таблицу/график «время — recall@K» и включить в отчёт;
-    # TODO: вывести асимптотику обоих подходов (индекс и запрос), сопоставить
-    #       с замерами и сформулировать вывод о применимости;
-    # TODO: добавить обзорный абзац о промышленных объёмах (инвертированные
-    #       индексы, HNSW) — без реализации.
+        # Построение индекса
+        for j, v in enumerate(vacancies):
+            table.add(lsh_signature(v, planes), j)
+
+        # Замер времени
+        t_lsh = bench_per_query(
+            lambda q: lsh_top_k(
+                q, vacancies, K, planes, table
+            ),
+            resumes
+        )
+
+        # Вычисление среднего recall
+        recall = statistics.fmean(
+            recall_at_k(
+                exact_answers[i],
+                lsh_top_k(q, vacancies, K, planes, table)
+            )
+            for i, q in enumerate(resumes)
+        )
+
+        # Сохранение результатов
+        labels.append(f"LSH m={m}")
+        times.append(t_lsh * 1000)
+        recalls.append(recall)
+        speedups.append(t_exact / t_lsh)
+
+    # Вывод таблицы
+    print("\nРезультаты эксперимента:")
+    print(
+        f"{'Алгоритм':<18}"
+        f"{'Время, мс':>12}"
+        f"{'Recall':>12}"
+        f"{'Ускорение':>12}"
+    )
+
+    print("-" * 54)
+
+    for name, t, recall, speedup in zip(
+        labels, times, recalls, speedups
+    ):
+        print(
+            f"{name:<18}"
+            f"{t:>12.3f}"
+            f"{recall:>12.3f}"
+            f"{speedup:>11.2f}x"
+        )
+
+    # График 1. Время поиска
+    plt.figure(figsize=(10, 5))
+    plt.bar(labels, times)
+    plt.xlabel("Алгоритм")
+    plt.ylabel("Время запроса, мс")
+    plt.title("Сравнение времени поиска")
+    plt.grid(axis="y", alpha=0.3)
+    plt.tight_layout()
+    plt.savefig("search_time.png", dpi=150)
+
+    # График 2. Полнота поиска
+    plt.figure(figsize=(10, 5))
+    plt.bar(labels, recalls)
+    plt.xlabel("Алгоритм")
+    plt.ylabel(f"Recall@{K}")
+    plt.title("Сравнение полноты поиска")
+    plt.ylim(0, 1.05)
+    plt.grid(axis="y", alpha=0.3)
+    plt.tight_layout()
+    plt.savefig("search_recall.png", dpi=150)
+
+    # График 3. Компромисс скорость — полнота
+    plt.figure(figsize=(10, 5))
+    plt.scatter(times, recalls)
+
+    for name, t, recall in zip(labels, times, recalls):
+        plt.annotate(
+            name, (t, recall),
+            xytext=(5, 5),
+            textcoords="offset points"
+        )
+
+    plt.xlabel("Время запроса, мс")
+    plt.ylabel(f"Recall@{K}")
+    plt.title("Компромисс между скоростью и полнотой")
+    plt.ylim(0, 1.1)
+    plt.grid(alpha=0.3)
+    plt.tight_layout()
+    plt.savefig("time_recall.png", dpi=150)
+
+    plt.show()
 
 
 def main() -> None:
