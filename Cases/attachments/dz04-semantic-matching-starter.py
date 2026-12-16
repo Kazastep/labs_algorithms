@@ -182,7 +182,17 @@ def lsh_top_k(query: Vector, base: list[Vector], k: int,
     Сложность запроса: TODO (через ожидаемый размер бакета).
     """
     # TODO: подпись запроса -> кандидаты из table -> exact_top_k по кандидатам
-    raise NotImplementedError
+    lsh = lsh_signature(query, planes)
+
+    indices = table.get(lsh)
+    if len(indices) == 0:
+        return []
+
+    candidate_vectors = [base[i] for i in indices]
+    local_ids = exact_top_k(query, candidate_vectors, k)
+    result = [indices[i] for i in local_ids]
+
+    return result
 
 
 def recall_at_k(exact_ids: list[int], approx_ids: list[int]) -> float:
