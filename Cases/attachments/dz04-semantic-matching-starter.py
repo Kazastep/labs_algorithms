@@ -68,10 +68,23 @@ def exact_top_k(query: Vector, base: list[Vector], k: int) -> list[int]:
     """Линейный скан: индексы k ближайших к query векторов base.
 
     Порядок — по убыванию косинусной близости; при равенстве — меньший индекс.
-    Если k больше размера базы — вернуть все индексы. Сложность: TODO.
+    Если k больше размера базы — вернуть все индексы. 
+    Сложность: (O(Nd+N log N))
+    N — количество вакансий, а d — размерность вектора.
     """
     # TODO: один проход по базе + отбор k лучших
-    raise NotImplementedError
+    result = []
+    iters_result = []
+
+    for i, v in enumerate(base):
+        iter_cos_sim = cosine_similarity(query, v)
+        iters_result.append((i, iter_cos_sim))
+
+    sort_scan = sorted(iters_result, key=lambda x: (-x[1], x[0]))
+
+    for i in range(min(k, len(sort_scan))):
+        result.append(sort_scan[i][0])
+    return result
 
 
 # ---------------------------------------------------------------------------
