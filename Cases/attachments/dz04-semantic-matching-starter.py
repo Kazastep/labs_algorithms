@@ -95,8 +95,19 @@ def exact_top_k(query: Vector, base: list[Vector], k: int) -> list[int]:
 
 def random_hyperplanes(m: int, dim: int, rng: random.Random) -> list[Vector]:
     """m случайных гиперплоскостей: нормали размерности dim (гауссовы координаты)."""
-    # TODO: сгенерировать m векторов-нормалей через rng.gauss
-    raise NotImplementedError
+    planes = []
+
+    for _ in range(m):
+        plane = []
+
+        for _ in range(dim):
+            x = rng.gauss(0.0, 1.0)
+            plane.append(x)
+
+        planes.append(plane)
+
+    return planes
+    
 
 
 def lsh_signature(v: Vector, planes: list[Vector]) -> int:
