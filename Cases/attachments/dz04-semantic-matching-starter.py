@@ -117,7 +117,18 @@ def lsh_signature(v: Vector, planes: list[Vector]) -> int:
     неотрицательно, иначе 0. Подпись не зависит от масштаба вектора.
     """
     # TODO: собрать биты знаков скалярных произведений в одно целое
-    raise NotImplementedError
+    signature = 0
+
+    for i, plane in enumerate(planes):
+        scalar = 0.0
+
+        for x, y in zip(v, plane):
+            scalar += x * y
+
+        if scalar >= 0:
+            signature += 1 << i
+
+    return signature
 
 
 class BucketHashTable:
