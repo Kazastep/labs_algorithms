@@ -51,9 +51,17 @@ def make_clustered_vectors(rng: random.Random, count: int, dim: int = DIM,
 
 
 def cosine_similarity(u: Vector, v: Vector) -> float:
-    """Косинусная близость ненулевых векторов u и v. Сложность: TODO (обосновать)."""
+    """Косинусная близость ненулевых векторов u и v. Сложность: O(d) (обосновать)."""
     # TODO: скалярное произведение / произведение норм
-    raise NotImplementedError
+    scalar = 0.0
+    sum_u = 0.0
+    sum_v = 0.0
+    for x, y in zip(u, v):
+        scalar += x * y
+        sum_u += x ** 2
+        sum_v += y ** 2
+    result = scalar / (sum_u * sum_v)
+    return result
 
 
 def exact_top_k(query: Vector, base: list[Vector], k: int) -> list[int]:
