@@ -144,19 +144,34 @@ class BucketHashTable:
         self._slots: list[list[tuple[int, list[int]]]] = [[] for _ in range(n_slots)]
 
     def _slot_index(self, signature: int) -> int:
-        """Номер слота для подписи (хеш-функция). Сложность: TODO."""
+        """Номер слота для подписи (хеш-функция). Сложность: O(1)."""
         # TODO: например, остаток от деления на число слотов
-        raise NotImplementedError
+        return signature % len(self._slots)
 
     def add(self, signature: int, index: int) -> None:
-        """Добавить индекс вектора в бакет его подписи. Сложность: TODO."""
+        """Добавить индекс вектора в бакет его подписи. Сложность: O(1)."""
         # TODO: найти в цепочке слота пару с этой подписью или создать новую
-        raise NotImplementedError
+        slot_index = self._slot_index(signature)
+        bucket = self._slots[slot_index]
+
+        for sig, indices in bucket:
+            if sig == signature:
+                indices.append(index)
+                return
+
+        bucket.append((signature, [index]))
 
     def get(self, signature: int) -> list[int]:
         """Список индексов бакета подписи; пустой список, если бакета нет."""
         # TODO: пройти по цепочке слота
-        raise NotImplementedError
+        slot_index = self._slot_index(signature)
+        bucket = self._slots[slot_index]
+
+        for sig, indices in bucket:
+            if sig == signature:
+                return indices
+
+        return []
 
 
 def lsh_top_k(query: Vector, base: list[Vector], k: int,
